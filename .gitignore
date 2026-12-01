@@ -1,0 +1,11 @@
+# Ignore everything
+*
+
+# Re-include directories
+!*/
+
+# Re-include files with extensions
+!*.*
+
+# Ignore input files
+*.txt
