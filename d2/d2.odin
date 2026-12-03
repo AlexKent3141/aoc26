@@ -4,13 +4,10 @@ import "core:fmt"
 import "core:os"
 import "core:slice"
 
-main :: proc() {
-
-  data := os.read_entire_file("input.txt", context.allocator) or_else
-    panic("Input file not found")
-  defer delete(data)
+run :: proc(data: []u8) -> (int, int) {
 
   // Prune the trailing '\n'.
+  data := data
   data = data[:len(data) - 1]
 
   // Create a letter to index map.
@@ -57,5 +54,5 @@ main :: proc() {
 
   p2 := path_len(data, letter_to_index)
 
-  fmt.println("P1:", p1, "P2:", p2)
+  return p1, p2
 }

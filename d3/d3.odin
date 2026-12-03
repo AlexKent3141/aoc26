@@ -5,11 +5,7 @@ import "core:os"
 import "core:slice"
 import "core:strings"
 
-main :: proc() {
-
-  data := os.read_entire_file("input.txt", context.allocator) or_else
-    panic("Input file not found")
-  defer delete(data)
+run :: proc(data: []u8) -> (int, int) {
 
   s := string(data)
 
@@ -70,5 +66,5 @@ main :: proc() {
     }
   }
 
-  fmt.println("P1:", p1, "P2:", p2)
+  return p1, p2
 }

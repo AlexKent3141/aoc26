@@ -6,22 +6,25 @@ import "core:slice"
 import "core:strconv"
 import "core:strings"
 
-main :: proc() {
-
-  N :: 2000
-
-  data := os.read_entire_file("input.txt", context.allocator) or_else
-    panic("Input file not found")
-  defer delete(data)
+run :: proc(data: []u8) -> (int, int) {
 
   s := string(data)
 
-  counts := [N]int{}
+  vals := make([dynamic]int)
+  defer delete(vals)
+
   for line in strings.split_lines_iterator(&s) {
     val, ok := strconv.parse_int(line)
     if !ok do panic("Input not an integer")
-    counts[val] += 1
+    append(&vals, val)
   }
+
+  max_element := slice.max(vals[:])
+
+  counts := make([]int, max_element + 1)
+  defer delete(counts)
+
+  for val in vals do counts[val] += 1
 
   counts1 := counts
   counts2 := counts
@@ -35,16 +38,16 @@ main :: proc() {
   p1 := m1 * m2 * m3
 
   for &e in counts2 {
-    if e == 0 do e = 1000
+    if e == 0 do e = max_element
   }
 
   m1 = slice.min_index(counts2[:])
-  counts2[m1] = 1000
+  counts2[m1] = max_element
   m2 = slice.min_index(counts2[:])
-  counts2[m2] = 1000
+  counts2[m2] = max_element
   m3 = slice.min_index(counts2[:])
 
   p2 := m1 * m2 * m3
 
-  fmt.println("P1:", p1, "P2:", p2)
+  return p1, p2
 }
