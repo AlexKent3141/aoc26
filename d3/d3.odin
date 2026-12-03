@@ -4,6 +4,7 @@ import "core:fmt"
 import "core:os"
 import "core:slice"
 import "core:strings"
+import "core:testing"
 
 run :: proc(data: []u8) -> (int, int) {
 
@@ -67,4 +68,53 @@ run :: proc(data: []u8) -> (int, int) {
   }
 
   return p1, p2
+}
+
+@(test)
+test1 :: proc(t: ^testing.T) {
+  input := `#...#
+.....
+.....
+.....
+#...#
+`
+
+  data := transmute([]u8)input
+  p1, p2 := run(data)
+
+  assert(p1 == 1)
+  assert(p2 == 1)
+}
+
+@(test)
+test2 :: proc(t: ^testing.T) {
+  input := `#.###
+.##.#
+##.##
+.#.#.
+.##.#
+`
+
+  data := transmute([]u8)input
+  p1, p2 := run(data)
+
+  assert(p1 == 1)
+  assert(p2 == 5)
+}
+
+@(test)
+test3 :: proc(t: ^testing.T) {
+  input := `#######
+#######
+#######
+#######
+#######
+#######
+#######
+`
+
+  data := transmute([]u8)input
+  _, p2 := run(data)
+
+  assert(p2 == 196)
 }
