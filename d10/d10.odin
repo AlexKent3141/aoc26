@@ -14,7 +14,8 @@ run :: proc(data: []u8) -> (int, int) {
     x, y: int
   }
 
-  bfs_p1 :: proc(x, y: int, grid: [][]u8) -> Maybe(int) {
+  // Find the path length and the destination.
+  bfs_p1 :: proc(x, y: int, grid: [][]u8) -> (Maybe(int), Location) {
     fmt.println("BFS starting at:", y, x)
 
     Node :: struct {
@@ -46,7 +47,7 @@ run :: proc(data: []u8) -> (int, int) {
       if grid[current.y][current.x] == 'S' {
         // Reached our destination
         fmt.println("Path len:", current.depth)
-        return current.depth
+        return current.depth, Location{current.x, current.y}
       }
 
       // Consider neighbours.
@@ -65,19 +66,24 @@ run :: proc(data: []u8) -> (int, int) {
       }
     }
 
-    return nil
+    return nil, {}
   }
 
-  bfs_p2 :: proc(locs: []Location, grid: [][]u8) -> Maybe(int) {
+  bfs_p2 :: proc(locs: []Location, grid: [][]u8, targets: ^[dynamic]Location) -> Maybe(int) {
     fmt.println("Multi-BFS starting at:", locs)
+    fmt.println("Targets:", targets^)
 
     MAX_ROBOTS :: 12
     assert(len(locs) <= MAX_ROBOTS)
 
     Node :: struct {
       locs: [MAX_ROBOTS]Location,
+      num_locs: int,
       depth: int,
-      grid_height: int
+      heuristic: int,
+
+      // Needed for the A* heuristic.
+      targets: ^[dynamic]Location
     }
 
     todo: pq.Priority_Queue(Node)
@@ -85,24 +91,8 @@ run :: proc(data: []u8) -> (int, int) {
       pq = &todo,
       less = proc(n1, n2: Node) -> bool {
 
-        // Heuristic is based on how far we are from the bottom of the grid.
-        // All of the targets are at the bottom.
-        // We cannot overestimate, otherwise the heuristic becomes inadmissable.
-        // Use the largest distance for actual heuristic.
-        n1_min_y, n2_min_y:= n1.grid_height, n2.grid_height
-        for i in 0..<len(n1.locs) {
-          n1_min_y = math.min(n1_min_y , n1.locs[i].y)
-          n2_min_y = math.min(n2_min_y , n2.locs[i].y)
-        }
-
-        n1_cost := n1.depth
-        n2_cost := n2.depth
-
-        n1_heuristic := n1.grid_height - n1_min_y
-        n2_heuristic := n1.grid_height - n2_min_y
-
-        n1_estimate := n1_cost + n1_heuristic
-        n2_estimate := n2_cost + n2_heuristic
+        n1_estimate := n1.depth + n1.heuristic
+        n2_estimate := n2.depth + n2.heuristic
 
         return n1_estimate < n2_estimate
       },
@@ -113,7 +103,8 @@ run :: proc(data: []u8) -> (int, int) {
 
     start := Node{}
     copy(start.locs[:], locs[:])
-    start.grid_height = len(grid)
+    start.num_locs = len(locs)
+    start.targets = targets
 
     pq.push(&todo, start)
 
@@ -153,6 +144,20 @@ run :: proc(data: []u8) -> (int, int) {
       // The same offset applies to all robots (if possible)
       OFFSETS :: [4][2]int { {0, 1}, {1, 0}, {0, -1}, {-1, 0} }
       for step in OFFSETS {
+        heuristic :: proc(n: Node) -> int {
+          manhattan :: proc(loc1, loc2: Location) -> int {
+            return math.abs(loc1.x - loc2.x) + math.abs(loc1.y - loc2.y)
+          }
+
+          // The maximum distance of any single location to its target.
+          n_max := 0
+          for i in 0..<n.num_locs {
+            n_max = math.max(n_max, manhattan(n.locs[i], n.targets[i]))
+          }
+
+          return n_max
+        }
+
         next := current
 
         for idx in 0..<len(locs) {
@@ -171,8 +176,14 @@ run :: proc(data: []u8) -> (int, int) {
         next.depth += 1
 
         // Does this state exist, at any depth, in the `done` cache?
-        _, inserted, _ := avl.find_or_insert(&done, next)
-        if !inserted do continue
+        n, inserted, _ := avl.find_or_insert(&done, next)
+        if !inserted {
+          // If the depth is >= the existing depth then skip.
+          if next.depth >= n^.value.depth do continue
+          n^.value.depth = next.depth
+        }
+
+        next.heuristic = heuristic(next)
 
         pq.push(&todo, next)
       }
@@ -188,18 +199,23 @@ run :: proc(data: []u8) -> (int, int) {
     locs := make([dynamic]Location)
     defer delete(locs)
 
+    targets := make([dynamic]Location)
+    defer delete(targets)
+
     len1 := 0
     for row_idx in 0..<len(grid) {
       for col_idx in 0..<len(grid[row_idx]) {
         if grid[row_idx][col_idx] == '@' {
-          len1 += bfs_p1(col_idx, row_idx, grid).?
+          len, target := bfs_p1(col_idx, row_idx, grid)
+          len1 += len.?
 
           append(&locs, Location { col_idx, row_idx })
+          append(&targets, target)
         }
       }
     }
 
-    len2 := bfs_p2(locs[:], grid).?
+    len2 := bfs_p2(locs[:], grid, &targets).?
 
     return len1, len2
   }
