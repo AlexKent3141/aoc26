@@ -13,6 +13,7 @@ import "d6"
 import "d7"
 import "d8"
 import "d9"
+import "d10"
 
 // The main dispatcher for problem days.
 // Arguments:
@@ -30,7 +31,7 @@ main :: proc() {
   defer delete(data)
 
   Run_Proc :: proc(data: []u8) -> (int, int)
-  callbacks := [?]Run_Proc { {}, d1.run, d2.run, d3.run, d4.run, d5.run, d6.run, d7.run, d8.run, d9.run, {}, {}, {} }
+  callbacks := [?]Run_Proc { {}, d1.run, d2.run, d3.run, d4.run, d5.run, d6.run, d7.run, d8.run, d9.run, d10.run, {}, {} }
 
   p1, p2 := callbacks[day](data)
   fmt.println(p1, p2)
