@@ -10,28 +10,12 @@ import "core:unicode"
 
 run :: proc(data: []u8) -> (int, int) {
 
-  Instruction_Type :: enum {
-    AT,
-    OFFSET,
-    BETWEEN,
-    EXTRAP
-  }
-
-  // Fat struct with all the data we'll need for all instruction types.
-  // We'll map each label (string) to a numeric ID.
-  Instruction :: struct {
-    type: Instruction_Type,
-    id: Maybe(int),
-    x, y: Maybe(int),
-    id1, id2: Maybe(int),
-    sol_x, sol_y: Maybe(int) // The evaluation (once it's possible)
-  }
-
-  label_to_id := make(map[string]int)
-  defer delete(label_to_id)
-
   s1 := string(data)
-  s2 := strings.clone(s1)
+
+  data2 := slice.clone(data[:])
+  defer delete(data2)
+
+  s2 := string(data2)
 
   is_upper_string :: proc(s: string) -> bool {
     for c in s {
@@ -43,171 +27,215 @@ run :: proc(data: []u8) -> (int, int) {
   }
 
   // First pass: find all labels and map them to IDs.
-  cur_id := 0
+  // For each label there are x & y components to consider separately.
+  Symbol :: struct {
+    label: string,
+    ordinate: u8
+  }
+
+  symbols := make([dynamic]Symbol)
+  defer delete(symbols)
+
+  symbol_to_idx :: proc(symbols: []Symbol, s: Symbol) -> Maybe(int) {
+    idx, found := slice.linear_search(symbols[:], s)
+    if !found do return nil
+    return idx
+  }
+
   for line in strings.split_lines_iterator(&s1) {
     tokens := strings.split(line, " ")
     defer delete(tokens)
 
     for tok in tokens {
-      if is_upper_string(tok) && tok not_in label_to_id {
-        label_to_id[tok] = cur_id
-        cur_id += 1
+      if is_upper_string(tok) {
+        s1 := Symbol { tok, 'x' }
+        if symbol_to_idx(symbols[:], s1) == nil do append(&symbols, s1)
+
+        s2 := Symbol { tok, 'y' }
+        if symbol_to_idx(symbols[:], s2) == nil do append(&symbols, s2)
       }
     }
   }
 
-  fmt.println(label_to_id)
+  grid_size := len(symbols)
 
-  instructions := make([dynamic]Instruction)
-  defer delete(instructions)
+  // Wrap up a row in the system of linear equations we're working with.
+  Row :: struct {
+    data: []f32,
+    target: f32,
+    length: int
+  }
 
-  // Second pass: create the instructions.
+  Entry :: struct {
+    col_idx: int,
+    value: int
+  }
+
+  // Initialise a new row with the given target and ones in the specified columns.
+  make_row :: proc(num_cols: int, target: int, entries: ..Entry) -> Row {
+    r := Row{
+      data = make([]f32, num_cols),
+      length = num_cols,
+      target = cast(f32)target
+    }
+
+    for e in entries {
+      r.data[e.col_idx] = cast(f32)e.value
+    }
+
+    return r
+  }
+
+  rows := make([dynamic]Row)
+  defer {
+    for &r in rows do delete(r.data)
+    delete(rows)
+  }
+
+  // Second pass: create the equation rows.
   for line in strings.split_lines_iterator(&s2) {
     tokens := strings.split(line, " ")
     defer delete(tokens)
 
     if tokens[2] == "at" {
-      i := Instruction{}
-      i.type = .AT;
-      i.id = label_to_id[tokens[0]]
       ords := strings.split(tokens[3], ",")
       defer delete(ords)
 
-      // Already solved
-      i.sol_x, _ = strconv.parse_int(ords[0])
-      i.sol_y, _ = strconv.parse_int(ords[1])
-      append(&instructions, i)
-    }
-    else if tokens[2] == "between" {
-      i := Instruction{}
-      i.type = .BETWEEN;
-      i.id = label_to_id[tokens[0]]
-      i.id1 = label_to_id[tokens[3]]
-      i.id2 = label_to_id[tokens[5]]
-      append(&instructions, i)
+      vx_idx := symbol_to_idx(symbols[:], Symbol { tokens[0], 'x' })
+      vy_idx := symbol_to_idx(symbols[:], Symbol { tokens[0], 'y' })
 
-      // We can infer two extrapolation instructions.
-      // A <-> B <-> C
-      j := Instruction{}
-      j.type = .EXTRAP;
-      j.id = i.id1
-      j.id1 = i.id // This is the pivot
-      j.id2 = i.id2
-      append(&instructions, j)
+      // Two new rows for the system.
+      target_x, _ := strconv.parse_int(ords[0])
+      rx := make_row(grid_size, target_x, {vx_idx.?, 1})
+      append(&rows, rx)
 
-      k := Instruction{}
-      k.type = .EXTRAP;
-      k.id = i.id2
-      k.id1 = i.id // This is the pivot
-      k.id2 = i.id1
-      append(&instructions, k)
+      target_y, _ := strconv.parse_int(ords[1])
+      ry := make_row(grid_size, target_y, {vy_idx.?, 1})
+      append(&rows, ry)
     }
-    else {
-      assert(tokens[3] == "from")
-      i := Instruction{}
-      i.type = .OFFSET;
-      i.id = label_to_id[tokens[0]]
-      i.id1 = label_to_id[tokens[4]]
+    else if tokens[3] == "from" {
       ords := strings.split(tokens[2], ",")
       defer delete(ords)
-      i.x, _ = strconv.parse_int(ords[0])
-      i.y, _ = strconv.parse_int(ords[1])
-      append(&instructions, i)
 
-      // Can also offset in the other direction.
-      j := Instruction{}
-      j.type = .OFFSET;
-      j.id = i.id1
-      j.id1 = i.id
-      j.x = -i.x.?
-      j.y = -i.y.?
-      append(&instructions, j)
+      v1x_idx := symbol_to_idx(symbols[:], Symbol { tokens[0], 'x' })
+      v1y_idx := symbol_to_idx(symbols[:], Symbol { tokens[0], 'y' })
+      v2x_idx := symbol_to_idx(symbols[:], Symbol { tokens[4], 'x' })
+      v2y_idx := symbol_to_idx(symbols[:], Symbol { tokens[4], 'y' })
+
+      // Two new rows for the system.
+      target_x, _ := strconv.parse_int(ords[0])
+      rx := make_row(grid_size, target_x, {v1x_idx.?, 1}, {v2x_idx.?, -1})
+      append(&rows, rx)
+
+      target_y, _ := strconv.parse_int(ords[1])
+      ry := make_row(grid_size, target_y, {v1y_idx.?, 1}, {v2y_idx.?, -1})
+      append(&rows, ry)
+    }
+    else if tokens[2] == "between" {
+      v1x_idx := symbol_to_idx(symbols[:], Symbol { tokens[0], 'x' })
+      v1y_idx := symbol_to_idx(symbols[:], Symbol { tokens[0], 'y' })
+      v2x_idx := symbol_to_idx(symbols[:], Symbol { tokens[3], 'x' })
+      v2y_idx := symbol_to_idx(symbols[:], Symbol { tokens[3], 'y' })
+      v3x_idx := symbol_to_idx(symbols[:], Symbol { tokens[5], 'x' })
+      v3y_idx := symbol_to_idx(symbols[:], Symbol { tokens[5], 'y' })
+
+      // Two new rows for the system.
+      // v1x = 0.5 * (v2x + v3x)
+      // v2x + v3x - 2 * v1x = 0
+      rx := make_row(grid_size, 0, {v2x_idx.?, 1}, {v3x_idx.?, 1}, {v1x_idx.?, -2})
+      append(&rows, rx)
+
+      ry := make_row(grid_size, 0, {v2y_idx.?, 1}, {v3y_idx.?, 1}, {v1y_idx.?, -2})
+      append(&rows, ry)
     }
   }
 
-//fmt.println(instructions)
+  inplace_gaussian_elimination :: proc(rows: []Row, results: ^[]f32) {
+    num_cols := rows[0].length
+    num_rows := len(rows)
+    pivot_row := 0
 
-  is_solved :: proc(i: Instruction) -> bool {
-    return i.sol_x != nil && i.sol_y != nil
-  }
-
-  find_solved_instruction_for_id :: proc(id: int, instructions: []Instruction) -> Maybe(Instruction) {
-    for i in instructions {
-      if i.id == id && is_solved(i) do return i
-    }
-
-    return nil
-  }
-
-  solve :: proc(instructions: ^[dynamic]Instruction) {
-
-    has_progress := true
-    num_solved := 0
-    for i in instructions {
-      if is_solved(i) do num_solved += 1
-    }
-
-    for has_progress {
-      has_progress = false
-      for &i in instructions {
-        // Is this guy already solved?
-        if is_solved(i) do continue
-
-        // Can we solve it now?
-        switch i.type {
-          case .AT: continue
-          case .OFFSET: {
-            // Requires the solution to `i.id1`.
-            // Is this solved by any other instructions?
-            j := find_solved_instruction_for_id(i.id1.?, instructions[:])
-            if j != nil {
-              i.sol_x = j.?.sol_x.? + i.x.?
-              i.sol_y = j.?.sol_y.? + i.y.?
-              num_solved += 1
-              has_progress = true
-              fmt.println("Solved:", i)
-            }
-          }
-          case .BETWEEN: {
-            j := find_solved_instruction_for_id(i.id1.?, instructions[:])
-            k := find_solved_instruction_for_id(i.id2.?, instructions[:])
-
-            if j != nil && k != nil {
-              i.sol_x = (j.?.sol_x.? + k.?.sol_x.?) / 2
-              i.sol_y = (j.?.sol_y.? + k.?.sol_y.?) / 2
-              num_solved += 1
-              has_progress = true
-              fmt.println("Solved:", i)
-            }
-          }
-          case .EXTRAP: {
-            j := find_solved_instruction_for_id(i.id1.?, instructions[:])
-            k := find_solved_instruction_for_id(i.id2.?, instructions[:])
-
-            if j != nil && k != nil {
-              i.sol_x = j.?.sol_x.? + (j.?.sol_x.? - k.?.sol_x.?)
-              i.sol_y = j.?.sol_y.? + (j.?.sol_y.? - k.?.sol_y.?)
-              num_solved += 1
-              has_progress = true
-              fmt.println("Solved:", i)
-            }
-          }
+    for col in 0..<num_cols {
+      swap_idx: Maybe(int) = nil
+      for r in pivot_row..<num_rows {
+        // Is the target col occupied?
+        if rows[r].data[col] != 0 {
+          swap_idx = r
+          break
         }
       }
+
+      if swap_idx == nil {
+        continue
+      }
+
+      if swap_idx.? != pivot_row {
+        rows[pivot_row], rows[swap_idx.?] = rows[swap_idx.?], rows[pivot_row]
+      }
+
+      // Normalise the pivot row.
+      coefficient := rows[pivot_row].data[col]
+      assert(coefficient != 0)
+      for &c in rows[pivot_row].data {
+        c /= coefficient
+      }
+
+      rows[pivot_row].target /= coefficient
+
+      // Now subtract the required multiple from all other rows.
+      for &row, i in rows {
+        if i == pivot_row do continue
+        if row.data[col] == 0 do continue
+
+        mul := cast(f32)row.data[col]
+        for c in 0..<len(row.data) {
+          row.data[c] -= mul * rows[pivot_row].data[c]
+        }
+
+        row.target -= mul * rows[pivot_row].target
+      }
+
+      pivot_row += 1
     }
 
-    fmt.println("Solved", num_solved, "out of", len(instructions))
+    // Should now be in reduced row echelon form.
+    // The system is underdetermined, so some rows still contain > 1 non-zero entry.
+    // We can just stick to the rows with a single value.
+    for r in rows {
+      // Can this row be resolved?
+      num_remaining := 0
+      remaining_coefficient_idx: Maybe(int) = nil
+      for coefficient, i in r.data {
+        if coefficient != 0 {
+          num_remaining += 1
+          remaining_coefficient_idx = i
+        }
+      }
+
+      if num_remaining != 1 do continue // Underdetermined
+
+      val := r.target / r.data[remaining_coefficient_idx.?]
+
+      results[remaining_coefficient_idx.?] = val
+    }
   }
 
-  solve(&instructions)
+  results := make([]f32, len(symbols))
+  defer delete(results)
 
-  p1 := find_solved_instruction_for_id(label_to_id["SHOVEL"], instructions[:])
-  assert(p1 != nil)
-  fmt.println(p1)
+  inplace_gaussian_elimination(rows[:], &results)
 
-  p2 := find_solved_instruction_for_id(label_to_id["X"], instructions[:])
-  assert(p2 != nil)
-  fmt.println(p2)
+  // Look up SHOVEL.
+  sx := Symbol{"SHOVEL", 'x'}
+  idx := symbol_to_idx(symbols[:], sx).?
+
+  fmt.println("P1:", results[idx], results[idx + 1])
+
+  // Look up X.
+  sx = Symbol{"X", 'x'}
+  idx = symbol_to_idx(symbols[:], sx).?
+
+  fmt.println("P2:", results[idx], results[idx + 1])
 
   return 0, 0
 }
