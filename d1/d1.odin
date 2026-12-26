@@ -5,6 +5,7 @@ import "core:os"
 import "core:slice"
 import "core:strconv"
 import "core:strings"
+import "core:testing"
 
 run :: proc(data: []u8) -> (int, int) {
 
@@ -50,4 +51,33 @@ run :: proc(data: []u8) -> (int, int) {
   p2 := m1 * m2 * m3
 
   return p1, p2
+}
+
+@(test)
+test1 :: proc(t: ^testing.T) {
+  input := `57
+57
+55
+57
+76
+78
+57
+45
+43
+78
+43
+76
+43
+78
+57
+45
+57
+76
+43
+43
+76
+`
+  p1, p2 := run(transmute([]u8)input)
+  assert(p1 == 186276)
+  assert(p2 == 193050)
 }
