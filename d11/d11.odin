@@ -1,12 +1,9 @@
 package d11
 
 import "core:fmt"
-import "core:math"
-import "core:os"
 import "core:strings"
 import "core:strconv"
 import "core:slice"
-import "core:unicode"
 
 Instruction :: struct {
   // The operation.

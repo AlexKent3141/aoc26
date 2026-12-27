@@ -2,7 +2,6 @@ package d6
 
 import "core:fmt"
 import "core:math"
-import "core:os"
 import "core:strings"
 import "core:strconv"
 import "core:slice"
@@ -197,15 +196,7 @@ run :: proc(data: []u8) -> (int, int) {
   flip_y(conns, grid_side)
   offset(conns, 20, 26, grid_side)
 
-  c1 := find_conn_with_id(1, conns[:])
-  c2 := find_conn_with_id(2, conns[:])
-  c3 := find_conn_with_id(3, conns[:])
   c2026 := find_conn_with_id(2026, conns[:])
-
-//fmt.println(c1.x.?, c1.y.?)
-//fmt.println(c2.x.?, c2.y.?)
-//fmt.println(c3.x.?, c3.y.?)
-//fmt.println(c2026.x.?, c2026.y.?)
 
   p2 := fmt.aprintf("%d,%d", c2026.x, c2026.y)
   defer delete(p2)

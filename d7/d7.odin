@@ -1,8 +1,6 @@
 package d7
 
 import "core:fmt"
-import "core:math"
-import "core:os"
 import "core:strings"
 import "core:strconv"
 import "core:slice"
@@ -187,7 +185,7 @@ run :: proc(data: []u8) -> (int, int) {
         if i == pivot_row do continue
         if row.data[col] == 0 do continue
 
-        mul := cast(f32)row.data[col]
+        mul := row.data[col]
         for c in 0..<len(row.data) {
           row.data[c] -= mul * rows[pivot_row].data[c]
         }

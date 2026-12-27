@@ -3,12 +3,7 @@
 package d9
 
 import "core:fmt"
-import "core:math"
-import "core:os"
 import "core:strings"
-import "core:strconv"
-import "core:slice"
-import "core:unicode"
 
 run :: proc(data: []u8) -> (int, int) {
 
@@ -151,7 +146,6 @@ run :: proc(data: []u8) -> (int, int) {
     fmt.println(string(row[:]))
     for val, col_index in row {
       val := cast(int)val
-      col_index := cast(int)col_index
       if val != '.' && val != '#' {
         base_cost := tile_costs[cast(u8)val]
         position_cost := 1 + row_index + col_index * 1000
@@ -324,7 +318,6 @@ run :: proc(data: []u8) -> (int, int) {
     fmt.println(string(row[:]))
     for val, col_index in row {
       val := cast(int)val
-      col_index := cast(int)col_index
       if val != '.' && val != '#' {
         base_cost := tile_costs[cast(u8)val]
         position_cost := 1 + row_index + col_index * 1000

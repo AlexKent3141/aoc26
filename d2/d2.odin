@@ -1,7 +1,5 @@
 package d2
 
-import "core:fmt"
-import "core:os"
 import "core:slice"
 
 run :: proc(data: []u8) -> (int, int) {

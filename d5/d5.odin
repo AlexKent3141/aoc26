@@ -1,11 +1,9 @@
 package d5
 
 import "core:fmt"
-import "core:os"
 import "core:strings"
 import "core:strconv"
 import "core:slice"
-import "core:math"
 import "core:container/avl"
 import "core:testing"
 

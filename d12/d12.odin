@@ -1,11 +1,8 @@
 package d12
 
 import "core:fmt"
-import "core:os"
 import "core:slice"
 import "core:strings"
-import "core:testing"
-import "core:container/queue"
 import pq "core:container/priority_queue"
 import "core:container/avl"
 
@@ -210,8 +207,6 @@ run :: proc(data: []u8) -> (int, int) {
 
     pq.push(&todo, Node { source_side, start_x, start_y, 0, make([dynamic]Path_Node) })
 
-    considered: queue.Queue(Node)
-
     // Custom lookup which handles duplicate nodes i.e. left of one
     // Node == right of another.
     done: avl.Tree(Node)
@@ -263,12 +258,12 @@ run :: proc(data: []u8) -> (int, int) {
         // perspective of the same grid location.
         REMAP_SIDE := [4]Side { Side.RIGHT, Side.LEFT, Side.BOTTOM, Side.TOP }
 
-        source_side := current.side
+        from_side := current.side
         if n.x != current.x || n.y != current.y {
-          source_side = REMAP_SIDE[current.side]
+          from_side = REMAP_SIDE[current.side]
         }
 
-        dist := w[c][source_side][n.side]
+        dist := w[c][from_side][n.side]
         if dist < 0 do continue
 
         next := current
@@ -361,7 +356,7 @@ return distances
 
   prev_map_idx := 0
 
-  for i in 0..<num_recursive_steps {
+  for _ in 0..<num_recursive_steps {
     for r in rooms {
       w := calculate_grid_distances(r.recursive[:], weights[prev_map_idx])
       weights[1 - prev_map_idx][r.id] = w

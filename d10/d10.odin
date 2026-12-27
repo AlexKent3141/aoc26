@@ -2,11 +2,8 @@ package d10
 
 import "core:fmt"
 import "core:math"
-import "core:os"
 import "core:strings"
-import "core:strconv"
 import "core:slice"
-import "core:unicode"
 import "core:container/queue"
 import pq "core:container/priority_queue"
 import "core:container/avl"
