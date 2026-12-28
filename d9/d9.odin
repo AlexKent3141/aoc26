@@ -227,13 +227,18 @@ run :: proc(data: []u8) -> (int, int) {
         delete(next_grid)
       }
 
-    //next_grid := current_grid
       next_grid[target_row][target_col] = t.symbol
 
       // Fill in the forced options.
       // TODO: could reuse P1 code.
       poss2 := make([dynamic]Tile)
       defer delete(poss2)
+
+      // Keep track of which locations need to be considered for cycle detection.
+      cycle_todo := make([]bool, grid_size * grid_size)
+      defer delete(cycle_todo)
+
+      cycle_todo[target_row * grid_size + target_col] = true
 
       progress := true
       for progress {
@@ -246,12 +251,8 @@ run :: proc(data: []u8) -> (int, int) {
             defer clear(&poss2)
 
             if len(poss2) == 1 {
-            //fmt.println("Can place", poss2[0], "at", row, col)
-            //fmt.println("Before place:")
-            //print_grid(next_grid)
               next_grid[row][col] = poss2[0].symbol
-            //fmt.println("After place:")
-            //print_grid(next_grid)
+              cycle_todo[row * grid_size + col] = true
               progress = true
             }
           }
@@ -265,6 +266,9 @@ run :: proc(data: []u8) -> (int, int) {
         for col in 0..<grid_size {
           c := next_grid[row][col]
           if c == '.' || c == '#' do continue
+
+          idx := row * grid_size + col
+          if !cycle_todo[idx] do continue
 
           // Check for cycle.
           cycle_len := 1
@@ -282,6 +286,8 @@ run :: proc(data: []u8) -> (int, int) {
 
             ends = neighbours_from_char(next_grid[cur[0]][cur[1]], cur[0], cur[1], tile_set)
             next = ends[0] == prev.? ? ends[1] : ends[0]
+
+            cycle_todo[next[0] * grid_size + next[1]] = false
           }
 
           if next == start && cycle_len != num_available_locs {
