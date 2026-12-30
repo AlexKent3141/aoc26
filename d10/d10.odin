@@ -6,12 +6,11 @@ import "core:strings"
 import "core:slice"
 import "core:container/queue"
 import pq "core:container/priority_queue"
-import "core:container/avl"
 
 run :: proc(data: []u8) -> (int, int) {
 
   Location :: struct {
-    x, y: int
+    x, y: i8
   }
 
   // Find the path length and the destination.
@@ -19,7 +18,7 @@ run :: proc(data: []u8) -> (int, int) {
     fmt.println("BFS starting at:", y, x)
 
     Node :: struct {
-      x, y: int,
+      x, y: i8,
       depth: int
     }
 
@@ -27,7 +26,7 @@ run :: proc(data: []u8) -> (int, int) {
     queue.init(&todo)
     defer queue.destroy(&todo)
 
-    queue.push_back(&todo, Node { x, y, 0 })
+    queue.push_back(&todo, Node { cast(i8)x, cast(i8)y, 0 })
 
     // Maintain a separate cache indicating which locations have already been visited.
     done := make([][]bool, len(grid))
@@ -51,12 +50,12 @@ run :: proc(data: []u8) -> (int, int) {
       }
 
       // Consider neighbours.
-      OFFSETS :: [4][2]int { {0, 1}, {1, 0}, {0, -1}, {-1, 0} }
+      OFFSETS :: [4][2]i8 { {0, 1}, {1, 0}, {0, -1}, {-1, 0} }
       for step in OFFSETS {
         nx := current.x + step[0]
         ny := current.y + step[1]
 
-        if nx < 0 || nx >= len(grid[0]) || ny < 0 || ny >= len(grid) do continue
+        if nx < 0 || nx >= cast(i8)len(grid[0]) || ny < 0 || ny >= cast(i8)len(grid) do continue
         if grid[ny][nx] == '#' do continue
         if done[ny][nx] do continue
 
@@ -72,7 +71,6 @@ run :: proc(data: []u8) -> (int, int) {
   bfs_p2 :: proc(locs: []Location, grid: [][]u8, targets: ^[dynamic]Location) -> Maybe(int) {
     fmt.println("Multi-BFS starting at:", locs)
     fmt.println("Targets:", targets^)
-
     MAX_ROBOTS :: 12
     assert(len(locs) <= MAX_ROBOTS)
 
@@ -108,21 +106,23 @@ run :: proc(data: []u8) -> (int, int) {
 
     pq.push(&todo, start)
 
-    done: avl.Tree(Node)
-    avl.init_cmp(&done, proc(n1, n2: Node) -> slice.Ordering {
-      for i in 0..<len(n1.locs) {
-        if n1.locs[i].x != n2.locs[i].x {
-          return slice.cmp(n1.locs[i].x, n2.locs[i].x)
-        }
-        if n1.locs[i].y != n2.locs[i].y {
-          return slice.cmp(n1.locs[i].y, n2.locs[i].y)
-        }
+    loc_hash :: proc(locs: []Location) -> int {
+      h := 0
+      P :: 53
+      mul := 1
+
+      for loc in locs {
+        h += cast(int)loc.x * mul
+        mul *= P
+        h += cast(int)loc.y * mul
+        mul *= P
       }
 
-      return slice.Ordering.Equal
-    })
+      return h
+    }
 
-    defer avl.destroy(&done)
+    done := make(map[int]int)
+    defer delete(done)
 
     for pq.len(todo) > 0 {
       current := pq.pop(&todo)
@@ -142,11 +142,11 @@ run :: proc(data: []u8) -> (int, int) {
 
       // Consider neighbours.
       // The same offset applies to all robots (if possible)
-      OFFSETS :: [4][2]int { {0, 1}, {1, 0}, {0, -1}, {-1, 0} }
+      OFFSETS :: [4][2]i8 { {0, 1}, {1, 0}, {0, -1}, {-1, 0} }
       for step in OFFSETS {
         heuristic :: proc(n: Node) -> int {
           manhattan :: proc(loc1, loc2: Location) -> int {
-            return math.abs(loc1.x - loc2.x) + math.abs(loc1.y - loc2.y)
+            return cast(int)(math.abs(loc1.x - loc2.x) + math.abs(loc1.y - loc2.y))
           }
 
           // The maximum distance of any single location to its target.
@@ -176,12 +176,13 @@ run :: proc(data: []u8) -> (int, int) {
         next.depth += 1
 
         // Does this state exist, at any depth, in the `done` cache?
-        n, inserted, _ := avl.find_or_insert(&done, next)
-        if !inserted {
-          // If the depth is >= the existing depth then skip.
-          if next.depth >= n^.value.depth do continue
-          n^.value.depth = next.depth
+        h := loc_hash(next.locs[:next.num_locs])
+        existing_depth, found := done[h]
+        if found {
+          if next.depth >= existing_depth do continue
         }
+
+        done[h] = next.depth
 
         next.heuristic = heuristic(next)
 
@@ -209,7 +210,7 @@ run :: proc(data: []u8) -> (int, int) {
           len, target := bfs_p1(col_idx, row_idx, grid)
           len1 += len.?
 
-          append(&locs, Location { col_idx, row_idx })
+          append(&locs, Location { cast(i8)col_idx, cast(i8)row_idx })
           append(&targets, target)
         }
       }
