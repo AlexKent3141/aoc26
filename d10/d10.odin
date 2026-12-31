@@ -7,7 +7,9 @@ import "core:slice"
 import "core:container/queue"
 import pq "core:container/priority_queue"
 
-run :: proc(data: []u8) -> (int, int) {
+import "../types"
+
+run :: proc(data: []u8) -> (types.AOC_Return_Type, types.AOC_Return_Type) {
 
   Location :: struct {
     x, y: i8

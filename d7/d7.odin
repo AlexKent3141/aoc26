@@ -6,7 +6,9 @@ import "core:strconv"
 import "core:slice"
 import "core:unicode"
 
-run :: proc(data: []u8) -> (int, int) {
+import "../types"
+
+run :: proc(data: []u8) -> (types.AOC_Return_Type, types.AOC_Return_Type) {
 
   s1 := string(data)
 
@@ -227,13 +229,13 @@ run :: proc(data: []u8) -> (int, int) {
   sx := Symbol{"SHOVEL", 'x'}
   idx := symbol_to_idx(symbols[:], sx).?
 
-  fmt.println("P1:", results[idx], results[idx + 1])
+  p1 := fmt.aprintf("%d,%d", cast(int)results[idx], cast(int)results[idx + 1])
 
   // Look up X.
   sx = Symbol{"X", 'x'}
   idx = symbol_to_idx(symbols[:], sx).?
 
-  fmt.println("P2:", results[idx], results[idx + 1])
+  p2 := fmt.aprintf("%d,%d", cast(int)results[idx], cast(int)results[idx + 1])
 
-  return 0, 0
+  return p1, p2
 }

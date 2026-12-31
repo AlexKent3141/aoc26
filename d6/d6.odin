@@ -6,7 +6,9 @@ import "core:strings"
 import "core:strconv"
 import "core:slice"
 
-run :: proc(data: []u8) -> (int, int) {
+import "../types"
+
+run :: proc(data: []u8) -> (types.AOC_Return_Type, types.AOC_Return_Type) {
 
   s := string(data)
 
@@ -199,9 +201,6 @@ run :: proc(data: []u8) -> (int, int) {
   c2026 := find_conn_with_id(2026, conns[:])
 
   p2 := fmt.aprintf("%d,%d", c2026.x, c2026.y)
-  defer delete(p2)
 
-  fmt.println("P2:", p2)
-
-  return p1, 0
+  return p1, p2
 }

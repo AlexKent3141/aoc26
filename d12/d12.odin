@@ -6,7 +6,9 @@ import "core:strings"
 import pq "core:container/priority_queue"
 import "core:container/avl"
 
-run :: proc(data: []u8) -> (int, int) {
+import "../types"
+
+run :: proc(data: []u8) -> (types.AOC_Return_Type, types.AOC_Return_Type) {
 
   Room :: struct {
     id: u8,

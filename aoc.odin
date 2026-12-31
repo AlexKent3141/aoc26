@@ -4,6 +4,8 @@ import "core:fmt"
 import "core:os"
 import "core:strconv"
 
+import "types"
+
 import "d1"
 import "d2"
 import "d3"
@@ -32,7 +34,7 @@ main :: proc() {
     panic("Input file not found")
   defer delete(data)
 
-  Run_Proc :: proc(data: []u8) -> (int, int)
+  Run_Proc :: proc(data: []u8) -> (types.AOC_Return_Type, types.AOC_Return_Type)
   callbacks := [?]Run_Proc { {}, d1.run, d2.run, d3.run, d4.run, d5.run, d6.run, d7.run, d8.run, d9.run, d10.run, d11.run, d12.run }
 
   p1, p2 := callbacks[day](data)

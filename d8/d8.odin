@@ -4,7 +4,9 @@ import "core:fmt"
 import "core:strings"
 import "core:strconv"
 
-run :: proc(data: []u8) -> (int, int) {
+import "../types"
+
+run :: proc(data: []u8) -> (types.AOC_Return_Type, types.AOC_Return_Type) {
 
   s := string(data)
 
@@ -69,9 +71,7 @@ run :: proc(data: []u8) -> (int, int) {
   strings.builder_reset(&builder)
   construct_password(pass_seed, actual_pass_start, pass_length, &builder)
 
-  p2 := strings.to_string(builder)
+  p2 := strings.clone(strings.to_string(builder))
 
-  fmt.println("p1:", p1, "p2:", p2)
-
-  return 0, 0
+  return p1, p2
 }

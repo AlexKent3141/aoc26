@@ -3,7 +3,9 @@ package d9
 import "core:fmt"
 import "core:strings"
 
-run :: proc(data: []u8) -> (int, int) {
+import "../types"
+
+run :: proc(data: []u8) -> (types.AOC_Return_Type, types.AOC_Return_Type) {
 
   Tile :: struct {
     symbol: u8,

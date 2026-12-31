@@ -5,7 +5,9 @@ import "core:strconv"
 import "core:strings"
 import "core:testing"
 
-run :: proc(data: []u8) -> (int, int) {
+import "../types"
+
+run :: proc(data: []u8) -> (types.AOC_Return_Type, types.AOC_Return_Type) {
 
   s := string(data)
 

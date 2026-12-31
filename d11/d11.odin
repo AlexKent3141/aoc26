@@ -5,6 +5,8 @@ import "core:strings"
 import "core:strconv"
 import "core:slice"
 
+import "../types"
+
 Instruction :: struct {
   // The operation.
   is_addition: bool,
@@ -34,7 +36,7 @@ do_instruction := proc(n: int, i: Instruction) -> int {
   return n
 }
 
-run :: proc(data: []u8) -> (int, int) {
+run :: proc(data: []u8) -> (types.AOC_Return_Type, types.AOC_Return_Type) {
 
   s := string(data)
 

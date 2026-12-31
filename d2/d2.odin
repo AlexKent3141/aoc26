@@ -2,7 +2,9 @@ package d2
 
 import "core:slice"
 
-run :: proc(data: []u8) -> (int, int) {
+import "../types"
+
+run :: proc(data: []u8) -> (types.AOC_Return_Type, types.AOC_Return_Type) {
 
   // Prune the trailing '\n'.
   data := data

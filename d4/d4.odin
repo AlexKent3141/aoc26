@@ -3,7 +3,9 @@ package d4
 import "core:strings"
 import "core:testing"
 
-run :: proc(data: []u8) -> (int, int) {
+import "../types"
+
+run :: proc(data: []u8) -> (types.AOC_Return_Type, types.AOC_Return_Type) {
 
   is_possible_in_n :: proc(s: string, n: int) -> bool {
     for i in 0..<n {
