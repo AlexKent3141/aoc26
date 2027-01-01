@@ -12,15 +12,17 @@ import "../types"
 run :: proc(data: []u8) -> (types.AOC_Return_Type, types.AOC_Return_Type) {
 
   Location :: struct {
-    x, y: i8
+    x, y: int
   }
 
-  // Find the path length and the destination.
-  bfs_p1 :: proc(x, y: int, grid: [][]u8) -> (Maybe(int), Location) {
-    fmt.println("BFS starting at:", y, x)
+  // I want to construct a distance map from each location on the grid to the target.
+  calculate_distances :: proc(x, y: int, grid: [][]u8, distance_map: ^[][]int) -> (int, int) {
+    fmt.println("BFS ending at:", y, x)
+
+    assert(grid[y][x] == 'S')
 
     Node :: struct {
-      x, y: i8,
+      x, y: int,
       depth: int
     }
 
@@ -28,7 +30,7 @@ run :: proc(data: []u8) -> (types.AOC_Return_Type, types.AOC_Return_Type) {
     queue.init(&todo)
     defer queue.destroy(&todo)
 
-    queue.push_back(&todo, Node { cast(i8)x, cast(i8)y, 0 })
+    queue.push_back(&todo, Node { x, y, 0 })
 
     // Maintain a separate cache indicating which locations have already been visited.
     done := make([][]bool, len(grid))
@@ -43,36 +45,43 @@ run :: proc(data: []u8) -> (types.AOC_Return_Type, types.AOC_Return_Type) {
       delete(done)
     }
 
+    x_start, y_start: Maybe(int)
+
     for queue.len(todo) > 0 {
       current := queue.pop_front(&todo)
-      if grid[current.y][current.x] == 'S' {
-        // Reached our destination
-        fmt.println("Path len:", current.depth)
-        return current.depth, Location{current.x, current.y}
+
+      if grid[current.y][current.x] == '@' {
+        // Cache the starting location.
+        x_start = current.x
+        y_start = current.y
       }
 
       // Consider neighbours.
-      OFFSETS :: [4][2]i8 { {0, 1}, {1, 0}, {0, -1}, {-1, 0} }
+      OFFSETS :: [4][2]int { {0, 1}, {1, 0}, {0, -1}, {-1, 0} }
       for step in OFFSETS {
         nx := current.x + step[0]
         ny := current.y + step[1]
 
-        if nx < 0 || nx >= cast(i8)len(grid[0]) || ny < 0 || ny >= cast(i8)len(grid) do continue
+        if nx < 0 || nx >= len(grid[0]) || ny < 0 || ny >= len(grid) do continue
         if grid[ny][nx] == '#' do continue
         if done[ny][nx] do continue
 
         done[ny][nx] = true
 
+        distance_map[ny][nx] = current.depth + 1
+
         queue.push_back(&todo, Node { nx, ny, current.depth + 1 })
       }
     }
 
-    return nil, {}
+    assert(x_start != nil)
+    assert(y_start != nil)
+
+    return x_start.?, y_start.?
   }
 
-  bfs_p2 :: proc(locs: []Location, grid: [][]u8, targets: ^[dynamic]Location) -> Maybe(int) {
+  a_star :: proc(locs: []Location, grid: [][]u8, distance_map: ^[][]int) -> Maybe(int) {
     fmt.println("Multi-BFS starting at:", locs)
-    fmt.println("Targets:", targets^)
     MAX_ROBOTS :: 12
     assert(len(locs) <= MAX_ROBOTS)
 
@@ -83,7 +92,7 @@ run :: proc(data: []u8) -> (types.AOC_Return_Type, types.AOC_Return_Type) {
       heuristic: int,
 
       // Needed for the A* heuristic.
-      targets: ^[dynamic]Location
+      distance_map: ^[][]int
     }
 
     todo: pq.Priority_Queue(Node)
@@ -104,7 +113,7 @@ run :: proc(data: []u8) -> (types.AOC_Return_Type, types.AOC_Return_Type) {
     start := Node{}
     copy(start.locs[:], locs[:])
     start.num_locs = len(locs)
-    start.targets = targets
+    start.distance_map = distance_map
 
     pq.push(&todo, start)
 
@@ -114,9 +123,9 @@ run :: proc(data: []u8) -> (types.AOC_Return_Type, types.AOC_Return_Type) {
       mul := 1
 
       for loc in locs {
-        h += cast(int)loc.x * mul
+        h += loc.x * mul
         mul *= P
-        h += cast(int)loc.y * mul
+        h += loc.y * mul
         mul *= P
       }
 
@@ -144,17 +153,13 @@ run :: proc(data: []u8) -> (types.AOC_Return_Type, types.AOC_Return_Type) {
 
       // Consider neighbours.
       // The same offset applies to all robots (if possible)
-      OFFSETS :: [4][2]i8 { {0, 1}, {1, 0}, {0, -1}, {-1, 0} }
+      OFFSETS :: [4][2]int { {0, 1}, {1, 0}, {0, -1}, {-1, 0} }
       for step in OFFSETS {
         heuristic :: proc(n: Node) -> int {
-          manhattan :: proc(loc1, loc2: Location) -> int {
-            return cast(int)(math.abs(loc1.x - loc2.x) + math.abs(loc1.y - loc2.y))
-          }
-
           // The maximum distance of any single location to its target.
           n_max := 0
           for i in 0..<n.num_locs {
-            n_max = math.max(n_max, manhattan(n.locs[i], n.targets[i]))
+            n_max = math.max(n_max, n.distance_map[n.locs[i].y][n.locs[i].x])
           }
 
           return n_max
@@ -195,30 +200,39 @@ run :: proc(data: []u8) -> (types.AOC_Return_Type, types.AOC_Return_Type) {
     return nil
   }
 
-  // For part 1 it looks like we can solve each robot independently.
-  // Try plain Djikstra for the shortest paths.
-  solve :: proc(grid: [][]u8) -> (int, int) {
+  solve_subgrid :: proc(grid: [][]u8) -> (int, int) {
 
     locs := make([dynamic]Location)
     defer delete(locs)
 
-    targets := make([dynamic]Location)
-    defer delete(targets)
+    distance_map := make([][]int, len(grid))
+    for i in 0..<len(grid) {
+      distance_map[i] = make([]int, len(grid[i]))
+    }
+
+    defer {
+      for &row in distance_map {
+        delete(row)
+      }
+      delete(distance_map)
+    }
 
     len1 := 0
     for row_idx in 0..<len(grid) {
       for col_idx in 0..<len(grid[row_idx]) {
-        if grid[row_idx][col_idx] == '@' {
-          len, target := bfs_p1(col_idx, row_idx, grid)
-          len1 += len.?
+        if grid[row_idx][col_idx] == 'S' {
+          // BFS/flood-fill to find the shortest path to the destination *while*
+          // caching the full distance map.
+          // We need the distances to the destination to speed up the A* used in P2.
+          col_start, row_start := calculate_distances(col_idx, row_idx, grid, &distance_map)
+          len1 += distance_map[row_start][col_start]
 
-          append(&locs, Location { cast(i8)col_idx, cast(i8)row_idx })
-          append(&targets, target)
+          append(&locs, Location { col_start, row_start })
         }
       }
     }
 
-    len2 := bfs_p2(locs[:], grid, &targets).?
+    len2 := a_star(locs[:], grid, &distance_map).?
 
     return len1, len2
   }
@@ -233,7 +247,7 @@ run :: proc(data: []u8) -> (types.AOC_Return_Type, types.AOC_Return_Type) {
 
   for line in strings.split_lines_iterator(&s) {
     if len(line) == 0 {
-      len1, len2 := solve(grid[:])
+      len1, len2 := solve_subgrid(grid[:])
       p1 *= len1
       p2 *= len2
 
@@ -244,7 +258,7 @@ run :: proc(data: []u8) -> (types.AOC_Return_Type, types.AOC_Return_Type) {
     }
   }
 
-  len1, len2 := solve(grid[:])
+  len1, len2 := solve_subgrid(grid[:])
   p1 *= len1
   p2 *= len2
 
