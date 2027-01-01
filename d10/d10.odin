@@ -1,15 +1,31 @@
 package d10
 
-import "core:fmt"
 import "core:math"
 import "core:strings"
-import "core:slice"
 import "core:container/queue"
 import pq "core:container/priority_queue"
 
 import "../types"
 
+make_grid_with_same_size :: proc($T: typeid, grid: [][]$S) -> [][]T {
+  out := make([][]T, len(grid))
+  for i in 0..<len(grid) {
+    out[i] = make([]T, len(grid[i]))
+  }
+
+  return out
+}
+
+destroy_grid :: proc(grid: [][]$T) {
+  for i in 0..<len(grid) {
+    delete(grid[i])
+  }
+  delete(grid)
+}
+
 run :: proc(data: []u8) -> (types.AOC_Return_Type, types.AOC_Return_Type) {
+
+  OFFSETS :: [4][2]int { {0, 1}, {1, 0}, {0, -1}, {-1, 0} }
 
   Location :: struct {
     x, y: int
@@ -17,8 +33,6 @@ run :: proc(data: []u8) -> (types.AOC_Return_Type, types.AOC_Return_Type) {
 
   // I want to construct a distance map from each location on the grid to the target.
   calculate_distances :: proc(x, y: int, grid: [][]u8, distance_map: ^[][]int) -> (int, int) {
-    fmt.println("BFS ending at:", y, x)
-
     assert(grid[y][x] == 'S')
 
     Node :: struct {
@@ -33,17 +47,8 @@ run :: proc(data: []u8) -> (types.AOC_Return_Type, types.AOC_Return_Type) {
     queue.push_back(&todo, Node { x, y, 0 })
 
     // Maintain a separate cache indicating which locations have already been visited.
-    done := make([][]bool, len(grid))
-    for i in 0..<len(grid) {
-      done[i] = make([]bool, len(grid[i]))
-    }
-
-    defer {
-      for i in 0..<len(grid) {
-        delete(done[i])
-      }
-      delete(done)
-    }
+    done := make_grid_with_same_size(bool, grid)
+    defer destroy_grid(done)
 
     x_start, y_start: Maybe(int)
 
@@ -57,7 +62,6 @@ run :: proc(data: []u8) -> (types.AOC_Return_Type, types.AOC_Return_Type) {
       }
 
       // Consider neighbours.
-      OFFSETS :: [4][2]int { {0, 1}, {1, 0}, {0, -1}, {-1, 0} }
       for step in OFFSETS {
         nx := current.x + step[0]
         ny := current.y + step[1]
@@ -81,7 +85,6 @@ run :: proc(data: []u8) -> (types.AOC_Return_Type, types.AOC_Return_Type) {
   }
 
   a_star :: proc(locs: []Location, grid: [][]u8, distance_map: ^[][]int) -> Maybe(int) {
-    fmt.println("Multi-BFS starting at:", locs)
     MAX_ROBOTS :: 12
     assert(len(locs) <= MAX_ROBOTS)
 
@@ -147,13 +150,11 @@ run :: proc(data: []u8) -> (types.AOC_Return_Type, types.AOC_Return_Type) {
 
       if all_on_shelters {
         // Reached our destination
-        fmt.println("Path len:", current.depth)
         return current.depth
       }
 
       // Consider neighbours.
       // The same offset applies to all robots (if possible)
-      OFFSETS :: [4][2]int { {0, 1}, {1, 0}, {0, -1}, {-1, 0} }
       for step in OFFSETS {
         heuristic :: proc(n: Node) -> int {
           // The maximum distance of any single location to its target.
@@ -205,17 +206,8 @@ run :: proc(data: []u8) -> (types.AOC_Return_Type, types.AOC_Return_Type) {
     locs := make([dynamic]Location)
     defer delete(locs)
 
-    distance_map := make([][]int, len(grid))
-    for i in 0..<len(grid) {
-      distance_map[i] = make([]int, len(grid[i]))
-    }
-
-    defer {
-      for &row in distance_map {
-        delete(row)
-      }
-      delete(distance_map)
-    }
+    distance_map := make_grid_with_same_size(int, grid)
+    defer destroy_grid(distance_map)
 
     len1 := 0
     for row_idx in 0..<len(grid) {
